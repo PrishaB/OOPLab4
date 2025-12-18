@@ -4,12 +4,24 @@
 #include <vector>
 #include <utility>
 #include <cstddef>
+#include <map>
+#include <thread>
+#include <mutex>
 
 using power = size_t;
 using coeff = int;
 
 class polynomial
 {
+private:
+    std::map<power, coeff> terms;
+    static const size_t THREAD_THRESHOLD = 50;
+    
+    void multiply_chunk(const std::vector<std::pair<power, coeff>>& terms1,
+                       const std::vector<std::pair<power, coeff>>& terms2,
+                       size_t start1, size_t end1,
+                       std::map<power, coeff>& result, std::mutex& result_mutex) const;
+    void clean_zero_terms();
 
 public:
     /**
@@ -59,32 +71,24 @@ public:
     polynomial &operator=(const polynomial &other);
 
 
-    /**
-     * Overload the +, * and % operators. The function prototypes are not
-     * provided.
-     * 
-     * Addition (+) should support
-     * 1. polynomial + polynomial
-     * 2. polynomial + int
-     * 3. int + polynomial
-     * 
-     * Multiplication (*) should support
-     * 1. polynomial * polynomial
-     * 2. polynomial * int
-     * 3. int * polynomial
-     * 
-     * Modulo (%) should support
-     * 1. polynomial % polynomial
-     */
+    // Addition operators
+    polynomial operator+(const polynomial& other) const;
+    polynomial operator+(int value) const;
+    friend polynomial operator+(int value, const polynomial& poly);
     
-
-    /**
-     * @brief Returns the degree of the polynomial
-     *
-     * @return size_t
-     *  The degree of the polynomial
-     */
+    // Multiplication operators
+    polynomial operator*(const polynomial& other) const;
+    polynomial operator*(int value) const;
+    friend polynomial operator*(int value, const polynomial& poly);
+    
+    // Modulo operator
+    polynomial operator%(const polynomial& other) const;
+    
     size_t find_degree_of();
+    
+    coeff get_leading_coeff() const;
+    
+    std::vector<std::pair<power, coeff>> to_vector() const;
 
     /**
      * @brief Returns a vector that contains the polynomial is canonical form. This
@@ -108,5 +112,15 @@ public:
      */
     std::vector<std::pair<power, coeff>> canonical_form() const;
 };
+
+template <typename Iter>
+polynomial::polynomial(Iter begin, Iter end) {
+    for (auto it = begin; it != end; ++it) {
+        terms[it->first] += it->second;
+    }
+    if (terms.empty()) {
+        terms[0] = 0;
+    }
+}
 
 #endif
